@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>HMI – Electroválvula ESP32</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Librería MQTT -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f2f5;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .hmi {
+      background: #ffffff;
+      padding: 25px;
+      max-width: 420px;
+      margin: auto;
+      border-radius: 12px;
+      box-shadow: 0 0 12px rgba(0,0,0,0.15);
+    }
+
+    h2 {
+      margin-bottom: 20px;
+    }
+
+    .indicator {
+      width: 25px;
+      height: 25px;
+      border-radius: 50%;
+      margin: 10px auto;
+      background: gray;
+    }
+
+    .on {
+      background: #28a745;
+    }
+
+    .off {
+      background: #dc3545;
+    }
+
+    .disconnected {
+      background: #6c757d;
+    }
+
+    button {
+      width: 90%;
+      padding: 14px;
+      font-size: 17px;
+      margin: 8px 0;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+    }
+
+    .btn-connect { background: #007bff; color: white; }
+    .btn-on { background: #28a745; color: white; }
+    .btn-off { background: #dc3545; color: white; }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h2>HMI – Control de Electroválvula</h2>
+
+  <div class="hmi">
+    <p>Estado de conexión</p>
+    <div id="connLed" class="indicator disconnected"></div>
+
+    <p>Estado de la válvula</p>
+    <div id="valveLed" class="indicator"></div>
+
+    <button class="btn-connect" onclick="conectar()">CONECTAR</button>
+    <button class="btn-on" onclick="encender()" disabled>ENCENDER</button>
+    <button class="btn-off" onclick="apagar()" disabled>APAGAR</button>
+  </div>
+
+<script>
+  let client = null;
+
+  const broker = 'wss://test.mosquitto.org:8081';
+  const topicCmd = 'planta/valvula/cmd';
+  const topicEstado = 'planta/valvula/estado';
+
+  const connLed = document.getElementById('connLed');
+  const valveLed = document.getElementById('valveLed');
+
+  const btnOn = document.querySelector('.btn-on');
+  const btnOff = document.querySelector('.btn-off');
+
+  function conectar() {
+    if (client) return;
+
+    client = mqtt.connect(broker);
+
+    client.on('connect', () => {
+      connLed.className = 'indicator on';
+      btnOn.disabled = false;
+      btnOff.disabled = false;
+      client.subscribe(topicEstado);
+    });
+
+    client.on('message', (topic, message) => {
+      if (topic === topicEstado) {
+        if (message.toString() === '1') {
+          valveLed.className = 'indicator on';
+        } else {
+          valveLed.className = 'indicator off';
+        }
+      }
+    });
+
+    client.on('close', () => {
+      connLed.className = 'indicator disconnected';
+      btnOn.disabled = true;
+      btnOff.disabled = true;
+    });
+  }
+
+  function encender() {
+    if (client) client.publish(topicCmd, '1');
+  }
+
+  function apagar() {
+    if (client) client.publish(topicCmd, '0');
+  }
+</script>
+
+</body>
+</html>
